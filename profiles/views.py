@@ -13,11 +13,9 @@ Views:
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.conf import settings
-
 from .models import (
     LifestyleQuestionnaire, UserProfile,
-    QuestionnaireCriterion, QuestionnaireAnswer,
+    QuestionnaireAnswer,
 )
 from .forms import QuestionnaireForm, UserProfileForm, UserBasicInfoForm
 
@@ -54,7 +52,7 @@ def view_profile(request, user_id=None):
         user=profile_user
     ).select_related('criterion')
 
-    is_own_profile = (profile_user == request.user)
+    is_own_profile = profile_user == request.user
 
     context = {
         'profile_user': profile_user,
@@ -159,7 +157,11 @@ def questionnaire_view(request):
             request.user.save()
 
             if is_first_time:
-                messages.success(request, 'تم حفظ بياناتك بنجاح! يمكنك الآن تصفح المنصة والبحث عن شريك السكن المثالي.')
+                messages.success(
+                    request,
+                    'تم حفظ بياناتك بنجاح! يمكنك الآن تصفح المنصة'
+                    ' والبحث عن شريك السكن المثالي.',
+                )
             else:
                 messages.success(request, 'تم تحديث تفضيلاتك بنجاح.')
             return redirect('profiles:view_profile')

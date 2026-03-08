@@ -37,7 +37,7 @@ from core.models import Report
 
 User = get_user_model()
 
-# Default password for all seed users
+# Default password for all seed users (dev/test only -- never used in production)
 DEFAULT_PASSWORD = 'Test1234!'
 
 

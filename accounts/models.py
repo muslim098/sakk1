@@ -44,8 +44,11 @@ class CustomUser(AbstractUser):
 
     @property
     def is_gatekeeper_required(self):
-        """Return True if the user must complete the questionnaire before browsing (seekers and resident hosts only)."""
-        return self.role in ['seeker', 'resident_host']
+        """
+        Return True if the user must complete the questionnaire before
+        browsing (seekers and resident hosts only).
+        """
+        return self.role in {'seeker', 'resident_host'}
 
     def __str__(self):
         return f"{self.username} ({self.get_role_display()})"

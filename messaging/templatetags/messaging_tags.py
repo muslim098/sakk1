@@ -1,3 +1,5 @@
+"""Custom template tags and filters for the messaging application."""
+
 from django import template
 
 register = template.Library()

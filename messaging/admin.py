@@ -122,4 +122,4 @@ class MessageAdmin(admin.ModelAdmin):
     @admin.display(description='المحتوى')
     def short_content(self, obj):
         """Return a truncated preview of the message content (first 50 characters)."""
-        return obj.content[:50] + '...' if len(obj.content) > 50 else obj.content
+        return f"{obj.content[:50]}..." if len(obj.content) > 50 else obj.content

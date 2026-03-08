@@ -14,7 +14,6 @@ from django.test import TestCase
 from django.urls import reverse
 from accounts.models import CustomUser
 from listings.models import Listing
-from profiles.models import LifestyleQuestionnaire
 from .models import Thread, Message
 from .utils import apply_contact_guard
 
@@ -23,7 +22,7 @@ class MessagingTests(TestCase):
     """Core test cases for the messaging functionality."""
 
     def setUp(self):
-        # Create test users
+        """Create test users, an active listing, and a conversation thread."""
         self.host = CustomUser.objects.create_user(
             username='host', email='host@test.com', password='password123',
             role='resident_host', is_questionnaire_completed=True, gender='male',
@@ -49,7 +48,8 @@ class MessagingTests(TestCase):
             status='active',
         )
 
-        # Create a thread manually (in production, threads are created when a listing reaches full capacity)
+        # Create a thread manually (in production, threads are created
+        # when a listing reaches full capacity)
         self.thread = Thread.objects.create(listing=self.listing)
         self.thread.participants.add(self.host, self.seeker1)
 
@@ -164,7 +164,7 @@ class ContactGuardTests(TestCase):
         url = reverse('messaging:thread_detail', args=[thread.pk])
 
         # Attempt to send a message containing a phone number
-        response = self.client.post(url, {'content': 'رقمي 0551234567 تواصل معي'})
+        self.client.post(url, {'content': 'رقمي 0551234567 تواصل معي'})
 
         # The message should NOT be created at all (blocked, not masked)
         self.assertFalse(

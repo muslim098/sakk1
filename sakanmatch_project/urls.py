@@ -1,3 +1,10 @@
+"""
+Root URL configuration for the SakanMatch project.
+
+Routes all top-level URL prefixes to their respective application URL modules
+and serves media files during development.
+"""
+
 from django.contrib import admin
 from django.urls import path, include
 from django.shortcuts import redirect

@@ -116,7 +116,10 @@ class CriterionChoice(models.Model):
     )
     is_active = models.BooleanField(
         _('مفعّل'), default=True,
-        help_text=_('إلغاء التفعيل يخفي الخيار من النماذج الجديدة دون حذف بيانات المستخدمين السابقين.'),
+        help_text=_(
+            'إلغاء التفعيل يخفي الخيار من النماذج الجديدة'
+            ' دون حذف بيانات المستخدمين السابقين.'
+        ),
     )
     order = models.PositiveIntegerField(
         _('ترتيب العرض'), default=0,
@@ -238,10 +241,18 @@ class LifestyleQuestionnaire(models.Model):
         related_name='questionnaire', verbose_name=_('المستخدم')
     )
 
-    smoking_preference = models.IntegerField(_('التدخين'), choices=SMOKING_CHOICES, default=3)
-    sleeping_habit = models.IntegerField(_('عادات النوم'), choices=SLEEPING_CHOICES, default=3)
-    cleanliness_level = models.IntegerField(_('مستوى النظافة'), choices=CLEANLINESS_CHOICES, default=3)
-    social_activity = models.IntegerField(_('النشاط الاجتماعي'), choices=SOCIAL_CHOICES, default=3)
+    smoking_preference = models.IntegerField(
+        _('التدخين'), choices=SMOKING_CHOICES, default=3,
+    )
+    sleeping_habit = models.IntegerField(
+        _('عادات النوم'), choices=SLEEPING_CHOICES, default=3,
+    )
+    cleanliness_level = models.IntegerField(
+        _('مستوى النظافة'), choices=CLEANLINESS_CHOICES, default=3,
+    )
+    social_activity = models.IntegerField(
+        _('النشاط الاجتماعي'), choices=SOCIAL_CHOICES, default=3,
+    )
 
     budget_min = models.IntegerField(_('الميزانية كحد أدنى'), default=0)
     budget_max = models.IntegerField(_('الميزانية كحد أقصى'), default=1000)

@@ -1,3 +1,5 @@
+"""URL configuration for the messaging application."""
+
 from django.urls import path
 from . import views
 

@@ -24,6 +24,9 @@ Fallback weights (lifestyle only):
 Minimum compatibility threshold: 50% (enforced at the view layer).
 """
 
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import OperationalError, ProgrammingError
+
 # --- Hardcoded fallback values (used when DB criteria are empty) ---
 _FALLBACK_WEIGHTS = {
     'smoking_preference': 20,
@@ -90,8 +93,8 @@ def _load_dynamic_config():
 
         return config
 
-    except Exception:
-        # If anything goes wrong (e.g., table doesn't exist yet), use fallbacks
+    except (ImportError, OperationalError, ProgrammingError):
+        # DB table may not exist yet (e.g., before migrations), use fallbacks
         config = []
         for fn, w in _FALLBACK_WEIGHTS.items():
             config.append({
@@ -124,14 +127,14 @@ def _get_user_answers(user):
         )
         if answers:
             return answers
-    except Exception:
+    except (ImportError, OperationalError, ProgrammingError):
         pass
 
     # Fallback: read from legacy LifestyleQuestionnaire columns
     try:
         q = user.questionnaire
         return {fn: getattr(q, fn, 3) for fn in _LEGACY_FIELDS}
-    except Exception:
+    except (AttributeError, ObjectDoesNotExist):
         return {}
 
 
@@ -174,6 +177,56 @@ def _calculate_budget_match(questionnaire_a, questionnaire_b):
     return int(max(0, 1 - (gap / max_budget)) * 100)
 
 
+def _score_criteria(answers_a, answers_b, criteria_config):
+    """
+    Apply the SAW scoring formula across all lifestyle criteria.
+
+    For each criterion, calculates similarity = 1 - (|diff| / max_diff),
+    then accumulates the weighted sum. Returns the raw score (0-100 scale)
+    and a details dict with per-criterion percentages.
+
+    Args:
+        answers_a: dict of {field_name: int_value} for user A.
+        answers_b: dict of {field_name: int_value} for user B.
+        criteria_config: list of dicts from _load_dynamic_config().
+
+    Returns:
+        tuple: (score: float, details: dict)
+    """
+    score = 0
+    details = {}
+
+    total_weight = sum(c['weight'] for c in criteria_config)
+    if total_weight == 0:
+        total_weight = 100  # safety fallback
+
+    for crit in criteria_config:
+        fn = crit['field_name']
+        val_a = answers_a.get(fn)
+        val_b = answers_b.get(fn)
+
+        if val_a is None or val_b is None:
+            # If either user has no answer, skip (do not penalize)
+            details[fn] = 0
+            short = _SHORT_KEY_MAP.get(fn)
+            if short:
+                details[short] = 0
+            continue
+
+        diff = abs(val_a - val_b)
+        max_d = crit['max_diff'] or _FALLBACK_MAX_DIFF
+        match_ratio = max(0, 1 - (diff / max_d))
+        normalized_weight = (crit['weight'] / total_weight) * 100
+        score += match_ratio * normalized_weight
+        criterion_pct = int(match_ratio * 100)
+        details[fn] = criterion_pct
+        short = _SHORT_KEY_MAP.get(fn)
+        if short:
+            details[short] = criterion_pct
+
+    return score, details
+
+
 def calculate_compatibility(questionnaire_a, questionnaire_b):
     """
     Compute the compatibility percentage between two users using the
@@ -202,61 +255,22 @@ def calculate_compatibility(questionnaire_a, questionnaire_b):
         Weighted sum is then normalized to a 0-100 percentage.
         Budget uses range-overlap logic, returned separately.
     """
-    # Extract user objects from questionnaire instances
-    user_a = questionnaire_a.user
-    user_b = questionnaire_b.user
-
     # Load dynamic answers for both users
-    answers_a = _get_user_answers(user_a)
-    answers_b = _get_user_answers(user_b)
+    answers_a = _get_user_answers(questionnaire_a.user)
+    answers_b = _get_user_answers(questionnaire_b.user)
 
     # Load dynamic criteria configuration from DB (or fallback)
     criteria_config = _load_dynamic_config()
 
-    score = 0
-    details = {}
+    # Score lifestyle criteria using SAW algorithm
+    score, details = _score_criteria(answers_a, answers_b, criteria_config)
 
-    # Compute total weight (lifestyle criteria only, no budget)
-    total_weight = sum(c['weight'] for c in criteria_config)
-    if total_weight == 0:
-        total_weight = 100  # safety fallback
-
-    # --- Score each dynamic criterion ---
-    for crit in criteria_config:
-        fn = crit['field_name']
-        val_a = answers_a.get(fn)
-        val_b = answers_b.get(fn)
-
-        if val_a is None or val_b is None:
-            # If either user has no answer for this criterion, skip it
-            # (do not penalize, just exclude from scoring)
-            details[fn] = 0
-            # Also set the short alias
-            short = _SHORT_KEY_MAP.get(fn)
-            if short:
-                details[short] = 0
-            continue
-
-        diff = abs(val_a - val_b)
-        max_d = crit['max_diff'] or _FALLBACK_MAX_DIFF
-        match_ratio = max(0, 1 - (diff / max_d))
-        normalized_weight = (crit['weight'] / total_weight) * 100
-        score += match_ratio * normalized_weight
-        criterion_pct = int(match_ratio * 100)
-        details[fn] = criterion_pct
-        # Also set the short alias for template convenience
-        short = _SHORT_KEY_MAP.get(fn)
-        if short:
-            details[short] = criterion_pct
-
-    # --- Budget (separate informational score, NOT part of SAW total) ---
+    # Budget (separate informational score, NOT part of SAW total)
     budget_pct = _calculate_budget_match(questionnaire_a, questionnaire_b)
     details['budget'] = budget_pct
 
-    total_match = int(score)
-
     return {
-        'total_match_percentage': total_match,
+        'total_match_percentage': int(score),
         'budget_match_percentage': budget_pct,
         'details': details,
     }

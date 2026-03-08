@@ -17,9 +17,9 @@ Access control:
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from core.models import Report
 from .models import Thread, Message
 from .utils import apply_contact_guard
-from core.models import Report
 
 
 @login_required

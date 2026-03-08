@@ -1,3 +1,10 @@
+"""
+Test suite for the profiles application.
+
+Covers Gatekeeper middleware behavior (redirect logic for seekers,
+resident hosts, and property owners) and questionnaire form submission.
+"""
+
 from django.test import TestCase, Client
 from django.urls import reverse
 from django.contrib.auth import get_user_model
@@ -5,46 +12,52 @@ from .models import LifestyleQuestionnaire, QuestionnaireCriterion, CriterionCho
 
 User = get_user_model()
 
+
 class GatekeeperMiddlewareTests(TestCase):
+    """Tests for the Gatekeeper middleware redirect behavior."""
+
     def setUp(self):
+        """Create test users for each role and questionnaire status."""
         self.client = Client()
-        
+
         # User who requires gatekeeper but has NOT completed the questionnaire
         self.seeker = User.objects.create_user(
-            username='seeker', 
-            password='Password123!', 
-            role='seeker', 
+            username='seeker',
+            password='Password123!',
+            role='seeker',
             gender='male'
         )
-        
+
         # User who requires gatekeeper and HAS completed the questionnaire
         self.resident_host = User.objects.create_user(
-            username='resident_host', 
-            password='Password123!', 
-            role='resident_host', 
+            username='resident_host',
+            password='Password123!',
+            role='resident_host',
             gender='female',
             is_questionnaire_completed=True
         )
         LifestyleQuestionnaire.objects.create(user=self.resident_host)
-        
+
         # User who does NOT require gatekeeper
         self.property_owner = User.objects.create_user(
-            username='property_owner', 
-            password='Password123!', 
-            role='property_owner', 
+            username='property_owner',
+            password='Password123!',
+            role='property_owner',
             gender='male'
         )
 
     def test_seeker_redirected_to_questionnaire(self):
+        """Seeker without questionnaire is redirected to the questionnaire page."""
         self.client.login(username='seeker', password='Password123!')
         response = self.client.get(reverse('listings:list'))
         self.assertRedirects(response, reverse('profiles:questionnaire'))
 
     def test_seeker_can_access_questionnaire_and_logout(self):
+        """Seeker can access the questionnaire page and the logout endpoint."""
         self.client.login(username='seeker', password='Password123!')
         response = self.client.get(reverse('profiles:questionnaire'))
         self.assertEqual(response.status_code, 200)
-        
+
         # Check logout access allowed
         response_logout = self.client.post(reverse('accounts:logout'))
         self.assertRedirects(response_logout, reverse('core:landing'))
@@ -57,17 +70,23 @@ class GatekeeperMiddlewareTests(TestCase):
 
     def test_completed_questionnaire_user_redirected_to_my_listings(self):
         """Resident host with a completed questionnaire is redirected to My Listings when browsing."""
-        self.client.login(username='resident_host', password='Password123!')
+        self.client.login(
+            username='resident_host', password='Password123!',
+        )
         response = self.client.get(reverse('listings:list'))
         self.assertRedirects(response, reverse('listings:my_listings'))
 
+
 class QuestionnaireFormTests(TestCase):
+    """Tests for the dynamic lifestyle questionnaire form submission."""
+
     def setUp(self):
+        """Create a seeker user and seed dynamic criteria with choices."""
         self.client = Client()
         self.user = User.objects.create_user(
-            username='testuser', 
-            password='Password123!', 
-            role='seeker', 
+            username='testuser',
+            password='Password123!',
+            role='seeker',
             gender='male'
         )
         self.client.login(username='testuser', password='Password123!')
@@ -82,16 +101,22 @@ class QuestionnaireFormTests(TestCase):
         for field_name, label, weight, order in criteria_data:
             criterion, _ = QuestionnaireCriterion.objects.get_or_create(
                 field_name=field_name,
-                defaults={'label': label, 'weight': weight, 'order': order},
+                defaults={
+                    'label': label, 'weight': weight, 'order': order,
+                },
             )
             # Ensure each criterion has choices
             if not criterion.choices.exists():
                 for val in range(1, 6):
                     CriterionChoice.objects.create(
-                        criterion=criterion, value=val, label=f'خيار {val}', order=val,
+                        criterion=criterion,
+                        value=val,
+                        label=f'خيار {val}',
+                        order=val,
                     )
 
     def test_form_submission_success(self):
+        """Verify valid submission saves answers and marks questionnaire complete."""
         response = self.client.post(reverse('profiles:questionnaire'), {
             'criterion_smoking_preference': 3,
             'criterion_sleeping_habit': 2,
@@ -100,8 +125,12 @@ class QuestionnaireFormTests(TestCase):
             'budget_min': 500,
             'budget_max': 1500,
         })
-        self.assertRedirects(response, reverse('profiles:view_profile'), fetch_redirect_response=False)
-        
+        self.assertRedirects(
+            response,
+            reverse('profiles:view_profile'),
+            fetch_redirect_response=False,
+        )
+
         self.user.refresh_from_db()
         self.assertTrue(self.user.is_questionnaire_completed)
         self.assertTrue(hasattr(self.user, 'questionnaire'))

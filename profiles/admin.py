@@ -50,7 +50,10 @@ class UserProfileAdmin(admin.ModelAdmin):
     fieldsets = (
         ('المستخدم', {
             'fields': ('user',),
-            'description': 'المستخدم المرتبط بهذا الملف الشخصي. كل مستخدم لديه ملف شخصي واحد فقط (OneToOne).',
+            'description': (
+                'المستخدم المرتبط بهذا الملف الشخصي. '
+                'كل مستخدم لديه ملف شخصي واحد فقط (OneToOne).'
+            ),
         }),
         ('المعلومات الشخصية', {
             'fields': ('profile_picture', 'bio', 'city', 'phone_number'),
@@ -100,10 +103,16 @@ class LifestyleQuestionnaireAdmin(admin.ModelAdmin):
     fieldsets = (
         ('المستخدم', {
             'fields': ('user',),
-            'description': 'المستخدم صاحب هذا الاستبيان. كل مستخدم لديه استبيان واحد فقط (OneToOne).',
+            'description': (
+                'المستخدم صاحب هذا الاستبيان. '
+                'كل مستخدم لديه استبيان واحد فقط (OneToOne).'
+            ),
         }),
         ('معايير نمط الحياة (أعمدة قديمة)', {
-            'fields': ('smoking_preference', 'sleeping_habit', 'cleanliness_level', 'social_activity'),
+            'fields': (
+                'smoking_preference', 'sleeping_habit',
+                'cleanliness_level', 'social_activity',
+            ),
             'description': (
                 'هذه الأعمدة تُحفظ للتوافق مع النظام القديم. '
                 'الإجابات الديناميكية الجديدة مخزنة في «إجابات الاستبيان». '
