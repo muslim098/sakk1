@@ -1,5 +1,5 @@
 """
-Listing model for the SakanMatch housing platform.
+Listing and Review models for the SakanMatch housing platform.
 
 Implements the listing lifecycle state machine:
   pending_review -> pending_payment -> active -> full -> closed
@@ -14,6 +14,7 @@ Business rules:
 
 from django.db import models
 from django.conf import settings
+from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils.translation import gettext_lazy as _
 from profiles.models import SAUDI_CITY_CHOICES
 
@@ -98,6 +99,15 @@ class Listing(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    rooms = models.PositiveIntegerField(
+        _('عدد الغرف'), default=1,
+        help_text=_('عدد الغرف في الوحدة السكنية.'),
+    )
+    area = models.PositiveIntegerField(
+        _('المساحة (متر مربع)'), default=50,
+        help_text=_('المساحة الإجمالية بالمتر المربع.'),
+    )
+
     image = models.ImageField(
         _('صورة الإعلان'),
         upload_to='listings/',
@@ -140,3 +150,93 @@ class Listing(models.Model):
 
     def __str__(self):
         return f"{self.title} - {self.get_listing_type_display()}"
+
+
+class Review(models.Model):
+    """
+    Represents a user review/rating for a housing listing.
+
+    Reviews auto-publish immediately (is_approved defaults to True).
+    The is_approved boolean exists for future admin moderation capabilities.
+
+    Attributes:
+        reviewer: The user who submitted the review.
+        listing: The listing being reviewed.
+        rating: Star rating from 1 to 5.
+        comment: Optional text comment.
+        is_approved: Boolean flag for future admin moderation (default True).
+        created_at: Timestamp of review submission.
+    """
+
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='reviews',
+        verbose_name=_('المُقيّم'),
+    )
+    listing = models.ForeignKey(
+        Listing,
+        on_delete=models.CASCADE,
+        related_name='reviews',
+        verbose_name=_('الإعلان'),
+    )
+    rating = models.PositiveIntegerField(
+        _('التقييم'),
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+        help_text=_('تقييم من 1 إلى 5 نجوم.'),
+    )
+    comment = models.TextField(
+        _('التعليق'), blank=True, default='',
+        help_text=_('تعليق اختياري حول تجربتك.'),
+    )
+    is_approved = models.BooleanField(
+        _('معتمد'), default=True,
+        help_text=_('يُنشر تلقائياً. يمكن للإدارة إخفاؤه لاحقاً.'),
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        unique_together = ('reviewer', 'listing')
+        verbose_name = _('تقييم')
+        verbose_name_plural = _('التقييمات')
+
+    def __str__(self):
+        return f"تقييم {self.reviewer.username} - {self.listing.title} ({self.rating}/5)"
+
+
+class Favorite(models.Model):
+    """
+    Represents a user's bookmarked/favorited listing.
+
+    Allows seekers to save listings for later viewing.
+    unique_together prevents duplicate favorites.
+
+    Attributes:
+        user: The user who favorited the listing.
+        listing: The favorited listing.
+        created_at: Timestamp of when the listing was favorited.
+    """
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='favorites',
+        verbose_name=_('المستخدم'),
+    )
+    listing = models.ForeignKey(
+        Listing,
+        on_delete=models.CASCADE,
+        related_name='favorites',
+        verbose_name=_('الإعلان'),
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('user', 'listing')
+        ordering = ['-created_at']
+        verbose_name = _('مفضلة')
+        verbose_name_plural = _('المفضلات')
+
+    def __str__(self):
+        return f"{self.user.username} - {self.listing.title}"

@@ -13,12 +13,22 @@
             <div class="card-body p-4 p-md-5">
                 <div class="d-flex justify-content-between align-items-start mb-4">
                     <h2 class="card-title fw-bold text-primary-custom mb-0">{{ listing.title }}</h2>
-                    <span
-                        class="badge rounded-pill {% if listing.listing_type == 'full_unit' %}bg-secondary{% else %}bg-primary-custom{% endif %} px-3 py-2 fs-6">
-                        <i
-                            class="bi {% if listing.listing_type == 'full_unit' %}bi-house-door{% else %}bi-people{% endif %} me-1"></i>
-                        {{ listing.get_listing_type_display }}
-                    </span>
+                    <div class="d-flex align-items-center gap-2">
+                        {% if user.is_authenticated and user != listing.owner %}
+                        <button class="btn btn-link p-0 border-0 favorite-btn"
+                                data-listing-id="{{ listing.pk }}"
+                                data-url="{% url 'listings:toggle_favorite' listing.pk %}"
+                                title="{% if is_favorited %}إزالة من المفضلة{% else %}إضافة للمفضلة{% endif %}">
+                            <i class="bi {% if is_favorited %}bi-heart-fill text-danger{% else %}bi-heart text-muted{% endif %} fs-4"></i>
+                        </button>
+                        {% endif %}
+                        <span
+                            class="badge rounded-pill {% if listing.listing_type == 'full_unit' %}bg-secondary{% else %}bg-primary-custom{% endif %} px-3 py-2 fs-6">
+                            <i
+                                class="bi {% if listing.listing_type == 'full_unit' %}bi-house-door{% else %}bi-people{% endif %} me-1"></i>
+                            {{ listing.get_listing_type_display }}
+                        </span>
+                    </div>
                 </div>
 
                 <div class="d-flex align-items-center text-muted mb-4">
@@ -54,6 +64,18 @@
                             <p class="mb-0 fs-5">تم قبول {{ listing.accepted_count }} من أصل {{ listing.capacity }}</p>
                         </div>
                     </div>
+                    <div class="col-sm-6 mb-3">
+                        <div class="p-3 bg-light rounded">
+                            <h6><i class="bi bi-door-open-fill"></i> عدد الغرف:</h6>
+                            <p class="mb-0 fs-5">{{ listing.rooms }}</p>
+                        </div>
+                    </div>
+                    <div class="col-sm-6 mb-3">
+                        <div class="p-3 bg-light rounded">
+                            <h6><i class="bi bi-arrows-fullscreen"></i> المساحة:</h6>
+                            <p class="mb-0 fs-5">{{ listing.area }} م²</p>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- حالة الإعلان (يظهر فقط لصاحب الإعلان) -->
@@ -84,68 +106,145 @@
     </div>
 
     <div class="col-md-4">
-        <!-- بطاقة تحليل التوافق -->
+        <!-- بطاقة تحليل التوافق مع المستضيف -->
         {% if listing.listing_type == 'roommate_needed' and user.role == 'seeker' and match_data %}
         <div class="card card-custom mb-4 border-top border-success border-4">
             <div class="card-body p-4">
-                <h5 class="card-title fw-bold mb-4"><i class="bi bi-stars text-warning me-2"></i> تحليل التوافق</h5>
+                <h5 class="card-title fw-bold mb-3">
+                    <i class="bi bi-stars text-warning me-2"></i> تحليل التوافق
+                </h5>
 
-                <div class="text-center mb-4">
-                    <div class="display-4 fw-bold text-success">{{ match_data.total_match_percentage }}%</div>
-                    <div class="text-muted small">نسبة توافق نمط الحياة</div>
+                <!-- Host compatibility -->
+                <div class="d-flex align-items-center gap-2 mb-3">
+                    <div class="rounded-circle bg-primary-custom text-white d-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px; font-size: 0.8rem;">
+                        {{ listing.owner.first_name|default:listing.owner.username|truncatechars:2 }}
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="fw-bold small">{{ listing.owner.first_name }} {{ listing.owner.last_name }}</span>
+                            <span class="badge bg-success rounded-pill px-2 py-1">{{ match_data.total_match_percentage }}%</span>
+                        </div>
+                        <small class="text-muted">المستضيف</small>
+                    </div>
                 </div>
 
-                <hr class="mb-4">
+                <div class="progress mb-3" style="height: 6px;">
+                    <div class="progress-bar bg-success" role="progressbar"
+                        style="width: {{ match_data.total_match_percentage }}%;"></div>
+                </div>
 
-                <div class="match-breakdown">
-                    <div class="d-flex justify-content-between small mb-1 fw-bold text-muted">
-                        <span>التدخين</span>
-                        <span>{{ match_data.details.smoking }}%</span>
-                    </div>
-                    <div class="progress mb-3" style="height: 8px;">
-                        <div class="progress-bar bg-success" role="progressbar"
-                            style="width: {{ match_data.details.smoking }}%;"></div>
-                    </div>
-
-                    <div class="d-flex justify-content-between small mb-1 fw-bold text-muted">
-                        <span>الروتين والنوم</span>
-                        <span>{{ match_data.details.sleeping }}%</span>
-                    </div>
-                    <div class="progress mb-3" style="height: 8px;">
-                        <div class="progress-bar bg-success" role="progressbar"
-                            style="width: {{ match_data.details.sleeping }}%;"></div>
-                    </div>
-
-                    <div class="d-flex justify-content-between small mb-1 fw-bold text-muted">
-                        <span>النظافة</span>
-                        <span>{{ match_data.details.cleanliness }}%</span>
-                    </div>
-                    <div class="progress mb-3" style="height: 8px;">
-                        <div class="progress-bar bg-success" role="progressbar"
-                            style="width: {{ match_data.details.cleanliness }}%;"></div>
-                    </div>
-
-                    <div class="d-flex justify-content-between small mb-1 fw-bold text-muted">
-                        <span>النشاط الاجتماعي</span>
-                        <span>{{ match_data.details.social }}%</span>
-                    </div>
-                    <div class="progress mb-3" style="height: 8px;">
-                        <div class="progress-bar bg-success" role="progressbar"
-                            style="width: {{ match_data.details.social }}%;"></div>
-                    </div>
-
-                    <hr class="my-3">
-                    <div class="small text-muted mb-2"><i class="bi bi-info-circle me-1"></i> الميزانية (للمعلومية فقط، لا تؤثر على نسبة التوافق)</div>
-
-                    <div class="d-flex justify-content-between small mb-1 fw-bold text-muted">
-                        <span>الميزانية</span>
-                        <span>{{ match_data.budget_match_percentage }}%</span>
-                    </div>
-                    <div class="progress mb-3" style="height: 8px;">
-                        <div class="progress-bar bg-info" role="progressbar"
-                            style="width: {{ match_data.budget_match_percentage }}%;"></div>
+                <!-- Host match breakdown (collapsible) -->
+                <div class="mb-3">
+                    <a class="small text-muted text-decoration-none" data-bs-toggle="collapse" href="#hostDetails" role="button" aria-expanded="false">
+                        <i class="bi bi-chevron-down me-1"></i> تفاصيل التوافق مع المستضيف
+                    </a>
+                    <div class="collapse mt-2" id="hostDetails">
+                        <div class="bg-light rounded p-3">
+                            <div class="d-flex justify-content-between small mb-1 text-muted">
+                                <span>التدخين</span>
+                                <span>{{ match_data.details.smoking }}%</span>
+                            </div>
+                            <div class="progress mb-2" style="height: 5px;">
+                                <div class="progress-bar bg-success" style="width: {{ match_data.details.smoking }}%;"></div>
+                            </div>
+                            <div class="d-flex justify-content-between small mb-1 text-muted">
+                                <span>الروتين والنوم</span>
+                                <span>{{ match_data.details.sleeping }}%</span>
+                            </div>
+                            <div class="progress mb-2" style="height: 5px;">
+                                <div class="progress-bar bg-success" style="width: {{ match_data.details.sleeping }}%;"></div>
+                            </div>
+                            <div class="d-flex justify-content-between small mb-1 text-muted">
+                                <span>النظافة</span>
+                                <span>{{ match_data.details.cleanliness }}%</span>
+                            </div>
+                            <div class="progress mb-2" style="height: 5px;">
+                                <div class="progress-bar bg-success" style="width: {{ match_data.details.cleanliness }}%;"></div>
+                            </div>
+                            <div class="d-flex justify-content-between small mb-1 text-muted">
+                                <span>النشاط الاجتماعي</span>
+                                <span>{{ match_data.details.social }}%</span>
+                            </div>
+                            <div class="progress mb-2" style="height: 5px;">
+                                <div class="progress-bar bg-success" style="width: {{ match_data.details.social }}%;"></div>
+                            </div>
+                            <hr class="my-2">
+                            <div class="small text-muted mb-1">
+                                <i class="bi bi-info-circle me-1"></i> الميزانية (للمعلومية فقط)
+                            </div>
+                            <div class="d-flex justify-content-between small mb-1 text-muted">
+                                <span>الميزانية</span>
+                                <span>{{ match_data.budget_match_percentage }}%</span>
+                            </div>
+                            <div class="progress" style="height: 5px;">
+                                <div class="progress-bar bg-info" style="width: {{ match_data.budget_match_percentage }}%;"></div>
+                            </div>
+                        </div>
                     </div>
                 </div>
+
+                {% if roommate_matches %}
+                <hr class="my-3">
+                <h6 class="fw-bold mb-3 small">
+                    <i class="bi bi-people me-1"></i> التوافق مع السكّان الحاليين
+                </h6>
+
+                {% for rm in roommate_matches %}
+                <div class="d-flex align-items-center gap-2 mb-2">
+                    <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center flex-shrink-0" style="width: 32px; height: 32px; font-size: 0.75rem;">
+                        {{ rm.user.first_name|default:rm.user.username|truncatechars:2 }}
+                    </div>
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <span class="small">{{ rm.user.first_name }} {{ rm.user.last_name }}</span>
+                            <span class="badge {% if rm.match_data.total_match_percentage >= 75 %}bg-success{% elif rm.match_data.total_match_percentage >= 50 %}bg-warning text-dark{% else %}bg-danger{% endif %} rounded-pill px-2 py-1 small">{{ rm.match_data.total_match_percentage }}%</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="progress mb-2" style="height: 4px;">
+                    <div class="progress-bar {% if rm.match_data.total_match_percentage >= 75 %}bg-success{% elif rm.match_data.total_match_percentage >= 50 %}bg-warning{% else %}bg-danger{% endif %}" style="width: {{ rm.match_data.total_match_percentage }}%;"></div>
+                </div>
+
+                <!-- Roommate match breakdown (collapsible) -->
+                <div class="mb-3">
+                    <a class="small text-muted text-decoration-none" data-bs-toggle="collapse" href="#rmDetails{{ forloop.counter }}" role="button" aria-expanded="false">
+                        <i class="bi bi-chevron-down me-1"></i> تفاصيل
+                    </a>
+                    <div class="collapse mt-2" id="rmDetails{{ forloop.counter }}">
+                        <div class="bg-light rounded p-2">
+                            <div class="d-flex justify-content-between small mb-1 text-muted">
+                                <span>التدخين</span>
+                                <span>{{ rm.match_data.details.smoking }}%</span>
+                            </div>
+                            <div class="progress mb-2" style="height: 4px;">
+                                <div class="progress-bar bg-success" style="width: {{ rm.match_data.details.smoking }}%;"></div>
+                            </div>
+                            <div class="d-flex justify-content-between small mb-1 text-muted">
+                                <span>النوم</span>
+                                <span>{{ rm.match_data.details.sleeping }}%</span>
+                            </div>
+                            <div class="progress mb-2" style="height: 4px;">
+                                <div class="progress-bar bg-success" style="width: {{ rm.match_data.details.sleeping }}%;"></div>
+                            </div>
+                            <div class="d-flex justify-content-between small mb-1 text-muted">
+                                <span>النظافة</span>
+                                <span>{{ rm.match_data.details.cleanliness }}%</span>
+                            </div>
+                            <div class="progress mb-2" style="height: 4px;">
+                                <div class="progress-bar bg-success" style="width: {{ rm.match_data.details.cleanliness }}%;"></div>
+                            </div>
+                            <div class="d-flex justify-content-between small mb-1 text-muted">
+                                <span>الاجتماعي</span>
+                                <span>{{ rm.match_data.details.social }}%</span>
+                            </div>
+                            <div class="progress" style="height: 4px;">
+                                <div class="progress-bar bg-success" style="width: {{ rm.match_data.details.social }}%;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+                {% endif %}
             </div>
         </div>
         {% elif listing.listing_type == 'roommate_needed' %}
@@ -210,4 +309,188 @@
         </div>
     </div>
 </div>
+
+<!-- Reviews Section -->
+<div class="row mt-4">
+    <div class="col-12">
+        <div class="card card-custom">
+            <div class="card-body p-4">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <h5 class="fw-bold mb-0">
+                        <i class="bi bi-star-fill text-warning me-2"></i> التقييمات والمراجعات
+                    </h5>
+                    <div class="d-flex align-items-center gap-2">
+                        {% if avg_rating %}
+                        <div class="d-flex align-items-center">
+                            {% for i in "12345" %}
+                                {% if forloop.counter <= avg_rating %}
+                                <i class="bi bi-star-fill text-warning"></i>
+                                {% else %}
+                                <i class="bi bi-star text-muted"></i>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                        <span class="fw-bold text-primary-custom">{{ avg_rating|floatformat:1 }}</span>
+                        {% endif %}
+                        <span class="badge bg-light text-dark px-2 py-1">{{ review_count }} تقييم</span>
+                    </div>
+                </div>
+
+                {% if review_form %}
+                <!-- Review submission form -->
+                <div class="bg-light rounded-3 p-3 mb-4">
+                    <h6 class="fw-bold mb-3"><i class="bi bi-pencil-square me-2"></i> أضف تقييمك</h6>
+                    <form method="post" action="{% url 'listings:submit_review' listing.pk %}">
+                        {% csrf_token %}
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-muted">التقييم</label>
+                            <div class="star-rating-input d-flex gap-1" id="starRating">
+                                {% for i in "12345" %}
+                                <i class="bi bi-star fs-4 star-btn" data-value="{{ forloop.counter }}" style="cursor: pointer; color: #ccc; transition: color 0.2s;"></i>
+                                {% endfor %}
+                            </div>
+                            <input type="hidden" name="rating" id="ratingInput" value="">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-muted">التعليق (اختياري)</label>
+                            <textarea name="comment" rows="3" class="form-control" placeholder="اكتب تعليقك هنا (اختياري)..."></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary-custom btn-sm px-4 rounded-pill" id="submitReviewBtn" disabled>
+                            <i class="bi bi-send me-1"></i> إرسال التقييم
+                        </button>
+                    </form>
+                </div>
+                {% elif user_review %}
+                <div class="alert alert-success border-0 rounded-3 mb-4">
+                    <i class="bi bi-check-circle me-2"></i>
+                    <strong>تم تقييمك لهذا الإعلان</strong>
+                    <span class="me-2">-</span>
+                    {% for i in "12345" %}
+                        {% if forloop.counter <= user_review.rating %}
+                        <i class="bi bi-star-fill text-warning"></i>
+                        {% else %}
+                        <i class="bi bi-star text-muted"></i>
+                        {% endif %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <!-- Existing reviews list -->
+                {% if reviews %}
+                <div class="reviews-list">
+                    {% for review in reviews %}
+                    <div class="d-flex gap-3 {% if not forloop.last %}border-bottom pb-3 mb-3{% endif %}">
+                        <div class="flex-shrink-0">
+                            <div class="rounded-circle bg-primary-custom text-white d-flex align-items-center justify-content-center" style="width: 40px; height: 40px; font-size: 0.85rem;">
+                                {{ review.reviewer.first_name|default:review.reviewer.username|truncatechars:2 }}
+                            </div>
+                        </div>
+                        <div class="flex-grow-1">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="fw-bold small">{{ review.reviewer.first_name }} {{ review.reviewer.last_name }}</span>
+                                <span class="text-muted small">{{ review.created_at|timesince }} ago</span>
+                            </div>
+                            <div class="mb-1">
+                                {% for i in "12345" %}
+                                    {% if forloop.counter <= review.rating %}
+                                    <i class="bi bi-star-fill text-warning small"></i>
+                                    {% else %}
+                                    <i class="bi bi-star text-muted small"></i>
+                                    {% endif %}
+                                {% endfor %}
+                            </div>
+                            {% if review.comment %}
+                            <p class="text-muted small mb-0">{{ review.comment }}</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                {% if not review_form %}
+                <p class="text-muted text-center mb-0"><i class="bi bi-chat-square-text me-2"></i> لا توجد تقييمات حتى الآن.</p>
+                {% endif %}
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Star rating interactive component
+(function() {
+    const stars = document.querySelectorAll('.star-btn');
+    const ratingInput = document.getElementById('ratingInput');
+    const submitBtn = document.getElementById('submitReviewBtn');
+    if (!stars.length) return;
+
+    let selectedRating = 0;
+
+    stars.forEach(function(star) {
+        star.addEventListener('mouseenter', function() {
+            const val = parseInt(this.dataset.value);
+            highlightStars(val);
+        });
+
+        star.addEventListener('mouseleave', function() {
+            highlightStars(selectedRating);
+        });
+
+        star.addEventListener('click', function() {
+            selectedRating = parseInt(this.dataset.value);
+            ratingInput.value = selectedRating;
+            highlightStars(selectedRating);
+            if (submitBtn) submitBtn.disabled = false;
+        });
+    });
+
+    function highlightStars(count) {
+        stars.forEach(function(s) {
+            const val = parseInt(s.dataset.value);
+            if (val <= count) {
+                s.classList.remove('bi-star');
+                s.classList.add('bi-star-fill');
+                s.style.color = '#FFC107';
+            } else {
+                s.classList.remove('bi-star-fill');
+                s.classList.add('bi-star');
+                s.style.color = '#ccc';
+            }
+        });
+    }
+})();
+
+// AJAX favorite toggle for detail page
+document.querySelectorAll('.favorite-btn').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        const url = this.dataset.url;
+        const icon = this.querySelector('i');
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value
+            || '{{ csrf_token }}';
+
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        })
+        .then(function(response) { return response.json(); })
+        .then(function(data) {
+            if (data.is_favorited) {
+                icon.classList.remove('bi-heart', 'text-muted');
+                icon.classList.add('bi-heart-fill', 'text-danger');
+                btn.title = 'إزالة من المفضلة';
+            } else {
+                icon.classList.remove('bi-heart-fill', 'text-danger');
+                icon.classList.add('bi-heart', 'text-muted');
+                btn.title = 'إضافة للمفضلة';
+            }
+        });
+    });
+});
+</script>
 {% endblock %}

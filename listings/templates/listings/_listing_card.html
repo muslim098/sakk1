@@ -46,8 +46,10 @@
                 {{ listing.description }}
             </p>
 
-            <div class="d-flex mt-4 gap-3 text-muted small">
+            <div class="d-flex mt-4 gap-3 text-muted small flex-wrap">
                 <div><i class="bi bi-person-fill"></i> السعة: {{ listing.accepted_count }}/{{ listing.capacity }}</div>
+                <div><i class="bi bi-door-open-fill"></i> {{ listing.rooms }} غرف</div>
+                <div><i class="bi bi-arrows-fullscreen"></i> {{ listing.area }} م²</div>
                 <div><i class="bi bi-gender-ambiguous"></i> {{ listing.get_gender_restriction_display }}</div>
             </div>
         </div>

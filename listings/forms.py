@@ -4,10 +4,11 @@ Form definitions for the Listings application.
 Contains:
 - ListingForm: Model form for creating/editing a listing, with field restrictions based on user role.
 - ListingFilterForm: Filter form for browsing listings by city and listing type.
+- ReviewForm: Form for submitting a review/rating on a listing.
 """
 
 from django import forms
-from .models import Listing
+from .models import Listing, Review
 from profiles.models import SAUDI_CITY_CHOICES
 
 
@@ -22,7 +23,7 @@ class ListingForm(forms.ModelForm):
 
     class Meta:
         model = Listing
-        fields = ['listing_type', 'title', 'description', 'city', 'location', 'price', 'capacity', 'image']
+        fields = ['listing_type', 'title', 'description', 'city', 'location', 'price', 'rooms', 'area', 'capacity', 'image']
         widgets = {
             'description': forms.Textarea(attrs={'rows': 4}),
             'city': forms.Select(attrs={'class': 'form-select'}),
@@ -72,3 +73,23 @@ class ListingFilterForm(forms.Form):
         required=False,
         widget=forms.Select(attrs={'class': 'form-select'}),
     )
+
+
+class ReviewForm(forms.ModelForm):
+    """
+    Form for submitting a star rating and optional comment on a listing.
+
+    The rating field uses a hidden input (populated by the 5-star UI component).
+    """
+
+    class Meta:
+        model = Review
+        fields = ['rating', 'comment']
+        widgets = {
+            'rating': forms.HiddenInput(),
+            'comment': forms.Textarea(attrs={
+                'rows': 3,
+                'class': 'form-control',
+                'placeholder': 'اكتب تعليقك هنا (اختياري)...',
+            }),
+        }

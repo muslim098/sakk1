@@ -53,6 +53,11 @@
                             <i class="bi bi-chat-dots me-1"></i> الرسائل
                         </a>
                     </li>
+                    <li class="nav-item mx-2">
+                        <a class="nav-link fw-bold {% if request.resolver_match.url_name == 'favorites' %}active{% endif %}" href="{% url 'listings:favorites' %}">
+                            <i class="bi bi-heart me-1"></i> المفضلة
+                        </a>
+                    </li>
 
                     {% elif user.role == 'resident_host' %}
                     <!-- === مستضيف مقيم === -->

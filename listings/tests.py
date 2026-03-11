@@ -299,6 +299,8 @@ class CreateListingFlowTests(TestCase):
             'description': 'A new room for rent',
             'location': 'Riyadh',
             'price': '1500',
+            'rooms': '2',
+            'area': '80',
             'capacity': '2',
         })
         self.assertRedirects(response, reverse('listings:my_listings'))

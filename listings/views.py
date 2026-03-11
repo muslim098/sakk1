@@ -20,8 +20,10 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.views.decorators.http import require_POST
-from .models import Listing
-from .forms import ListingForm, ListingFilterForm
+from django.http import JsonResponse
+from django.db.models import Avg
+from .models import Listing, Review, Favorite
+from .forms import ListingForm, ListingFilterForm, ReviewForm
 from match_engine.services import calculate_compatibility
 from join_requests.models import JoinRequest
 
@@ -172,6 +174,18 @@ def listing_list_view(request):
         key=lambda x: getattr(x, 'match_percentage', 0), reverse=True
     )
 
+    # Annotate favorite status for current user
+    favorited_ids = set()
+    if request.user.is_authenticated:
+        favorited_ids = set(
+            Favorite.objects.filter(
+                user=request.user,
+                listing__in=[l.pk for l in final_listings],
+            ).values_list('listing_id', flat=True)
+        )
+    for listing in final_listings:
+        listing.is_favorited = listing.pk in favorited_ids
+
     return render(request, 'listings/list.html', {
         'listings': final_listings,
         'filter_form': filter_form,
@@ -205,6 +219,7 @@ def listing_detail_view(request, pk):
 
     # Compute compatibility score (for seekers viewing roommate listings only)
     match_data = None
+    roommate_matches = []
     if listing.listing_type == 'roommate_needed' and request.user.role == 'seeker':
         try:
             seeker_q = request.user.questionnaire
@@ -213,6 +228,26 @@ def listing_detail_view(request, pk):
         except Exception:
             pass
 
+        # Compute compatibility with each accepted roommate in this listing
+        accepted_requests = JoinRequest.objects.filter(
+            listing=listing, status='accepted'
+        ).select_related('seeker')
+
+        for jr in accepted_requests:
+            # Skip computing compatibility with the current user themselves
+            if jr.seeker == request.user:
+                continue
+            try:
+                roommate_q = jr.seeker.questionnaire
+                seeker_q = request.user.questionnaire
+                rm_match = calculate_compatibility(seeker_q, roommate_q)
+                roommate_matches.append({
+                    'user': jr.seeker,
+                    'match_data': rm_match,
+                })
+            except Exception:
+                pass
+
     # Retrieve the existing join request (if any) to display status instead of the apply button
     existing_request = None
     if request.user.role == 'seeker' and listing.owner != request.user:
@@ -220,10 +255,39 @@ def listing_detail_view(request, pk):
             seeker=request.user, listing=listing
         ).first()
 
+    # Load approved reviews and compute average rating
+    reviews = listing.reviews.filter(is_approved=True).select_related('reviewer')
+    avg_rating = reviews.aggregate(avg=Avg('rating'))['avg']
+    review_count = reviews.count()
+
+    # Check if current user has already reviewed this listing
+    user_review = None
+    review_form = None
+    if request.user.is_authenticated and request.user != listing.owner:
+        user_review = Review.objects.filter(
+            reviewer=request.user, listing=listing
+        ).first()
+        if not user_review:
+            review_form = ReviewForm()
+
+    # Check if current user has favorited this listing
+    is_favorited = False
+    if request.user.is_authenticated:
+        is_favorited = Favorite.objects.filter(
+            user=request.user, listing=listing
+        ).exists()
+
     return render(request, 'listings/detail.html', {
         'listing': listing,
         'match_data': match_data,
+        'roommate_matches': roommate_matches,
         'existing_request': existing_request,
+        'reviews': reviews,
+        'avg_rating': avg_rating,
+        'review_count': review_count,
+        'user_review': user_review,
+        'review_form': review_form,
+        'is_favorited': is_favorited,
     })
 
 
@@ -289,3 +353,80 @@ def delete_listing_view(request, pk):
     listing.delete()
     messages.success(request, 'تم حذف الإعلان بنجاح.')
     return redirect('listings:my_listings')
+
+
+@login_required
+@require_POST
+def submit_review_view(request, pk):
+    """
+    Submit a review/rating for a listing. POST only.
+
+    Business rules:
+    - Users cannot review their own listings.
+    - Each user can only submit one review per listing (unique_together enforced).
+    - Reviews auto-publish immediately (is_approved=True by default).
+    """
+    listing = get_object_or_404(Listing, pk=pk)
+
+    # Prevent listing owners from reviewing their own listing
+    if listing.owner == request.user:
+        messages.error(request, 'لا يمكنك تقييم إعلانك الخاص.')
+        return redirect('listings:detail', pk=pk)
+
+    # Prevent duplicate reviews
+    if Review.objects.filter(reviewer=request.user, listing=listing).exists():
+        messages.warning(request, 'لقد قمت بتقييم هذا الإعلان مسبقاً.')
+        return redirect('listings:detail', pk=pk)
+
+    form = ReviewForm(request.POST)
+    if form.is_valid():
+        review = form.save(commit=False)
+        review.reviewer = request.user
+        review.listing = listing
+        review.save()
+        messages.success(request, 'تم إضافة تقييمك بنجاح!')
+    else:
+        messages.error(request, 'حدث خطأ في التقييم. يرجى المحاولة مرة أخرى.')
+
+    return redirect('listings:detail', pk=pk)
+
+
+@login_required
+@require_POST
+def toggle_favorite_view(request, pk):
+    """
+    AJAX endpoint to toggle a listing as favorite/unfavorite.
+
+    Returns JSON with the new favorite state for seamless UI updates.
+    """
+    listing = get_object_or_404(Listing, pk=pk)
+    favorite, created = Favorite.objects.get_or_create(
+        user=request.user, listing=listing
+    )
+    if not created:
+        # Already favorited -> remove it
+        favorite.delete()
+        return JsonResponse({'is_favorited': False})
+    return JsonResponse({'is_favorited': True})
+
+
+@login_required
+def my_favorites_view(request):
+    """
+    Display the user's favorited/bookmarked listings.
+
+    Shows all favorited listings with favorite timestamps.
+    """
+    favorites = Favorite.objects.filter(
+        user=request.user,
+    ).select_related('listing', 'listing__owner').order_by('-created_at')
+
+    # Annotate each listing for template consistency
+    listings = []
+    for fav in favorites:
+        fav.listing.is_favorited = True
+        listings.append(fav.listing)
+
+    return render(request, 'listings/favorites.html', {
+        'listings': listings,
+    })

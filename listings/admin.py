@@ -17,7 +17,7 @@ Listing lifecycle (review-first flow):
 from django.contrib import admin
 from django.contrib import messages
 from django.db import transaction
-from .models import Listing
+from .models import Listing, Review, Favorite
 from core.models import Notification
 
 
@@ -40,6 +40,8 @@ class ListingAdmin(admin.ModelAdmin):
         'status',
         'city',
         'price',
+        'rooms',
+        'area',
         'capacity',
         'accepted_count',
         'gender_restriction',
@@ -58,7 +60,7 @@ class ListingAdmin(admin.ModelAdmin):
             'description': 'المعلومات الأساسية للإعلان.',
         }),
         ('الموقع والسعر', {
-            'fields': ('city', 'location', 'price'),
+            'fields': ('city', 'location', 'price', 'rooms', 'area'),
         }),
         ('السعة والحالة', {
             'fields': ('capacity', 'accepted_count', 'status', 'gender_restriction'),
@@ -165,3 +167,37 @@ class ListingAdmin(admin.ModelAdmin):
             f'تم إغلاق {count} إعلان بنجاح.',
             messages.SUCCESS,
         )
+
+
+@admin.register(Review)
+class ReviewAdmin(admin.ModelAdmin):
+    """
+    Admin interface for managing listing reviews.
+
+    Provides list filtering by approval status and rating.
+    Admins can toggle is_approved to moderate reviews.
+    """
+
+    list_display = ('reviewer', 'listing', 'rating', 'is_approved', 'created_at')
+    list_filter = ('is_approved', 'rating', 'created_at')
+    search_fields = ('reviewer__username', 'listing__title', 'comment')
+    list_editable = ('is_approved',)
+    readonly_fields = ('reviewer', 'listing', 'rating', 'comment', 'created_at')
+    list_per_page = 25
+    ordering = ('-created_at',)
+
+
+@admin.register(Favorite)
+class FavoriteAdmin(admin.ModelAdmin):
+    """
+    Admin interface for viewing user favorites/bookmarks.
+
+    Read-only view for admins to see which listings users have bookmarked.
+    """
+
+    list_display = ('user', 'listing', 'created_at')
+    list_filter = ('created_at',)
+    search_fields = ('user__username', 'listing__title')
+    readonly_fields = ('user', 'listing', 'created_at')
+    list_per_page = 25
+    ordering = ('-created_at',)

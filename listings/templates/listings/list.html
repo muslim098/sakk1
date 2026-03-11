@@ -86,8 +86,10 @@
                     {{ listing.description }}
                 </p>
 
-                <div class="d-flex mt-4 gap-3 text-muted small">
+                <div class="d-flex mt-4 gap-3 text-muted small flex-wrap">
                     <div><i class="bi bi-person-fill"></i> السعة: {{ listing.capacity }}</div>
+                    <div><i class="bi bi-door-open-fill"></i> {{ listing.rooms }} غرف</div>
+                    <div><i class="bi bi-arrows-fullscreen"></i> {{ listing.area }} م²</div>
                     <div><i class="bi bi-gender-ambiguous"></i> مخصص لـ: {{ listing.get_gender_restriction_display }}
                     </div>
                 </div>
@@ -98,8 +100,18 @@
                     <strong class="text-primary-custom fs-4">{{ listing.price }}</strong>
                     <span class="text-muted small">ر.س / شهر</span>
                 </div>
-                <a href="{% url 'listings:detail' listing.pk %}"
-                    class="btn btn-outline-custom btn-sm px-4 rounded-pill">التفاصيل</a>
+                <div class="d-flex align-items-center gap-2">
+                    {% if user.is_authenticated %}
+                    <button class="btn btn-link p-0 border-0 favorite-btn"
+                            data-listing-id="{{ listing.pk }}"
+                            data-url="{% url 'listings:toggle_favorite' listing.pk %}"
+                            title="{% if listing.is_favorited %}إزالة من المفضلة{% else %}إضافة للمفضلة{% endif %}">
+                        <i class="bi {% if listing.is_favorited %}bi-heart-fill text-danger{% else %}bi-heart text-muted{% endif %} fs-5"></i>
+                    </button>
+                    {% endif %}
+                    <a href="{% url 'listings:detail' listing.pk %}"
+                        class="btn btn-outline-custom btn-sm px-4 rounded-pill">التفاصيل</a>
+                </div>
             </div>
         </div>
     </div>
@@ -114,4 +126,39 @@
     </div>
     {% endfor %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// AJAX favorite toggle for listing cards
+document.querySelectorAll('.favorite-btn').forEach(function(btn) {
+    btn.addEventListener('click', function(e) {
+        e.preventDefault();
+        const url = this.dataset.url;
+        const icon = this.querySelector('i');
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]')?.value
+            || '{{ csrf_token }}';
+
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken,
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+        })
+        .then(function(response) { return response.json(); })
+        .then(function(data) {
+            if (data.is_favorited) {
+                icon.classList.remove('bi-heart', 'text-muted');
+                icon.classList.add('bi-heart-fill', 'text-danger');
+                btn.title = 'إزالة من المفضلة';
+            } else {
+                icon.classList.remove('bi-heart-fill', 'text-danger');
+                icon.classList.add('bi-heart', 'text-muted');
+                btn.title = 'إضافة للمفضلة';
+            }
+        });
+    });
+});
+</script>
 {% endblock %}
